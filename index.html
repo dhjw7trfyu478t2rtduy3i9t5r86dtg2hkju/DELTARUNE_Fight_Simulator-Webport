@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DELTARUNE Fight Simulator</title>
+<style>html,body{margin:0;height:100%;background:#000}body{display:flex;align-items:center;justify-content:center;color:#fff;font:24px monospace;text-align:center}</style>
+<body><div id="msg">Loading...</div>
+<script>
+var USER='dhjw7trfyu478t2rtduy3i9t5r86dtg2hkju';  // your GitHub username
+var REPO='deltarune';  // the one repo holding the parts
+var BRANCH='main';
+var SIZES=[14553618, 14553618, 14553618, 14553618, 14553618, 14553618, 14553618, 14553618, 14553614], TOTAL=130982558;
+(async function(){
+  var msg=document.getElementById('msg');
+  try{
+    var m=location.pathname.match(/^\/gh\/([^\/]+)\/([^\/@]+)(?:@([^\/]+))?\//);
+    if(m){USER=m[1];REPO=m[2];if(m[3])BRANCH=m[3]}
+    var got=0;
+    async function part(i){
+      var urls=['https://cdn.jsdelivr.net/gh/'+USER+'/'+REPO+'@'+BRANCH+'/part'+i+'.bin',
+                'https://raw.githubusercontent.com/'+USER+'/'+REPO+'/'+BRANCH+'/part'+i+'.bin'];
+      for(var t=1;;t++){
+        var done=0;
+        try{
+          var r=await fetch(urls[(t-1)%2],t>2?{cache:'reload'}:{});
+          if(!r.ok)throw new Error('HTTP '+r.status);
+          var rd=r.body.getReader(),chunks=[];
+          for(;;){var x=await rd.read();if(x.done)break;chunks.push(x.value);done+=x.value.length;got+=x.value.length;
+            msg.textContent='Loading '+Math.min(99,Math.floor(got/TOTAL*100))+'%'}
+          if(done!==SIZES[i])throw new Error('wrong size');
+          return new Blob(chunks);
+        }catch(e){got-=done;if(t>=4)throw new Error('part'+i+'.bin failed ('+e.message+')')}
+      }
+    }
+    var parts=[],next=0;
+    async function worker(){while(next<SIZES.length){var i=next++;parts[i]=await part(i)}}
+    await Promise.all([worker(),worker(),worker()]);
+    msg.textContent='Unpacking...';
+    var html=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+    location.replace(URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'})));
+  }catch(e){msg.textContent='Could not load: '+e.message}
+})();
+</script>
