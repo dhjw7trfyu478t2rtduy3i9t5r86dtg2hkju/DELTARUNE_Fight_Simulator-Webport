@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DELTARUNE Fight Simulator</title>
+<style>
+html,body{margin:0;min-height:100%;background:#000;color:#fff;font:18px monospace;text-align:center}
+body{padding:30vh 16px 0;box-sizing:border-box}
+input,button{font:inherit;margin:6px;padding:8px 14px}
+input{width:min(700px,90%);box-sizing:border-box}
+</style>
+<body>
+<div id="msg">Loading...</div>
+<div id="ui"></div>
+<script>
+var LINK='https://github.com/dhjw7trfyu478t2rtduy3i9t5r86dtg2hkju/DELTARUNE_Fight_Simulator-Webport/blob/main/index.html';  // loads from this repo automatically
+var SIZES=[14553618,14553618,14553618,14553618,14553618,14553618,14553618,14553618,14553614], TOTAL=130982558;
+var msg=document.getElementById('msg'), ui=document.getElementById('ui');
+// turns a jsDelivr, github.com or raw.githubusercontent.com file link into the two places to fetch parts from
+function bases(link){
+  var s=link.trim().split(/[?#]/)[0], m, u, r, b, dir;
+  if((m=s.match(/cdn\.jsdelivr\.net\/gh\/([^\/]+)\/([^\/@]+)(?:@([^\/]+))?\/(.*)$/))){u=m[1];r=m[2];b=m[3]||'main';dir=m[4]}
+  else if((m=s.match(/github\.com\/([^\/]+)\/([^\/]+)\/(?:blob|raw|tree)\/([^\/]+)\/?(.*)$/))){u=m[1];r=m[2];b=m[3];dir=m[4]}
+  else if((m=s.match(/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/(?:refs\/heads\/)?([^\/]+)\/(.*)$/))){u=m[1];r=m[2];b=m[3];dir=m[4]}
+  else if((m=s.match(/github\.com\/([^\/]+)\/([^\/]+)\/?$/))){u=m[1];r=m[2];b='main';dir=''}
+  else return null;
+  dir=dir.replace(/[^\/]*\.[a-z0-9]+$/i,'').replace(/\/?$/,'/').replace(/^\/$/,'');
+  return ['https://cdn.jsdelivr.net/gh/'+u+'/'+r+'@'+b+'/'+dir,
+          'https://raw.githubusercontent.com/'+u+'/'+r+'/'+b+'/'+dir];
+}
+function ask(text){
+  msg.textContent=text;
+  ui.innerHTML='<input id="in" placeholder="Paste the link to your index.html or part0.bin"><br><button>Load</button>';
+  ui.querySelector('button').onclick=function(){
+    var v=document.getElementById('in').value, x=bases(v);
+    if(!x){msg.textContent='That is not a GitHub or jsDelivr link. Paste the full link.';return}
+    ui.innerHTML='';load(x);
+  };
+}
+async function load(base){
+  var got=0, dead=false;
+  async function part(i){
+    for(var t=0;t<4;t++){
+      var done=0, url=base[t%2]+'part'+i+'.bin';
+      try{
+        var r=await fetch(url,t>1?{cache:'reload'}:{});
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        var rd=r.body.getReader(),chunks=[];
+        for(;;){var x=await rd.read();if(x.done)break;chunks.push(x.value);done+=x.value.length;got+=x.value.length;
+          if(!dead)msg.textContent='Loading '+Math.min(99,Math.floor(got/TOTAL*100))+'%'}
+        if(done!==SIZES[i])throw new Error('wrong size');
+        return new Blob(chunks);
+      }catch(e){got-=done;var why=e.message}
+    }
+    throw new Error('part'+i+'.bin not loaded ('+why+') from '+url);
+  }
+  try{
+    var parts=[await part(0)],next=1;
+    async function worker(){while(next<SIZES.length){var i=next++;parts[i]=await part(i)}}
+    await Promise.all([worker(),worker(),worker()]);
+    msg.textContent='Unpacking...';
+    var html=await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+    var url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+    msg.textContent='Ready';
+    ui.innerHTML='<button id="play">Play</button>';
+    document.getElementById('play').onclick=function(){location.replace(url)};
+  }catch(e){dead=true;ask(e.message)}
+}
+var start=bases(LINK||location.href);
+if(start)load(start);else ask('Paste the link to your index.html in your repo');
+</script>
